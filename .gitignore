@@ -1,0 +1,17 @@
+# 预览截图与本地临时文件
+.preview/
+docs/tmp/
+
+# 依赖与虚拟环境
+node_modules/
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+*.log
+.vscode/
+.idea/

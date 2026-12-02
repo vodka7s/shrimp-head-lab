@@ -1,0 +1,15 @@
+{
+  "sample": "Control_D6_2",
+  "roi_pixels": 1927,
+  "dark_pixels": 1891,
+  "dark_pct": 98.1318,
+  "ref_luma": 196.499,
+  "median_relative_luma": 0.2969,
+  "pct_t050": 96.5231,
+  "pct_t060": 100.0,
+  "quality": "OK",
+  "stage": "late",
+  "stage_zh": "接近后期外观",
+  "relative_position": 0.99334,
+  "threshold": 0.55
+}

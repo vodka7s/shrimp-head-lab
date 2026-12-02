@@ -1,0 +1,15 @@
+{
+  "sample": "LJT_D9_3",
+  "roi_pixels": 1784,
+  "dark_pixels": 934,
+  "dark_pct": 52.3543,
+  "ref_luma": 192.426,
+  "median_relative_luma": 0.5428,
+  "pct_t050": 35.3139,
+  "pct_t060": 70.6278,
+  "quality": "OK",
+  "stage": "review",
+  "stage_zh": "需复核",
+  "relative_position": 0.46383,
+  "threshold": 0.55
+}

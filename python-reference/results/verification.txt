@@ -1,0 +1,7 @@
+PASS  All 36 crops match the source photograph panel pixel for pixel.
+PASS  Three held-treatment folds use only their training endpoints (15 concordant, 3 review).
+PASS  All numerical tables and calibration values reproduce the archived copies.
+PASS  Single-image result, overlay and normalized coordinates match the batch.
+PASS  An exact half-dark fixture, midpoint abstention and overexposed reference are handled.
+PASS  Invalid points, overlap, out-of-range coordinates and dark references are rejected.
+PASS  Desktop example, fresh import, mouse points, undo, measurement and export all work.

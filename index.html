@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>虾头黑化与鲜度辅助识别 · 网页版</title>
+<meta name="description" content="在南美白对虾头甲壳上圈定测区、框选同图浅色参照，即时计算暗区占比并给出储藏端点外观提示。纯前端离线运行，照片不上传。">
+<meta name="theme-color" content="#0f5f63">
+<meta property="og:title" content="虾头黑化与鲜度辅助识别">
+<meta property="og:description" content="圈出虾头，读出黑化程度。纯前端图像测量，36 张已发表图例可复现。">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f5f63'/%3E%3Ctext x='32' y='44' font-size='36' text-anchor='middle' fill='%23f4f2ea' font-family='sans-serif'%3E%E8%99%BE%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="assets/css/app.css">
+</head>
+<body>
+
+<header class="topbar">
+  <a class="brand" href="#workbench" data-nav>
+    <span class="brand-mark" aria-hidden="true">虾</span>
+    <span class="brand-text">
+      <strong>虾头黑化识别</strong>
+      <small>南美白对虾 · 鲜度外观辅助</small>
+    </span>
+  </a>
+  <nav class="tabs" aria-label="主导航">
+    <a href="#workbench" data-tab="workbench">工作台</a>
+    <a href="#gallery" data-tab="gallery">样本图库</a>
+    <a href="#trends" data-tab="trends">趋势与验证</a>
+    <a href="#method" data-tab="method">方法说明</a>
+  </nav>
+  <div class="topbar-side">
+    <span class="privacy-chip" title="所有像素计算都在本机浏览器完成"><span class="dot"></span>照片不上传</span>
+    <a class="ghost-link" id="repoLink" href="https://github.com/" target="_blank" rel="noopener" hidden>GitHub</a>
+  </div>
+</header>
+
+<main class="wrap">
+
+  <!-- ============ 工作台 ============ -->
+  <section id="workbench" class="page" data-page>
+    <div class="page-head">
+      <div>
+        <p class="eyebrow">IMAGE-BASED APPEARANCE CHECK</p>
+        <h1>圈出虾头，读出黑化程度</h1>
+        <p class="lede">在头甲壳上圈出测区，再框一块同一光照下的浅色参照。页面给出暗区占比、阈值敏感性与储藏端点外观提示。所有计算在浏览器内完成，照片不离开这台设备。</p>
+        <p class="verify-line"><span class="check" aria-hidden="true">✓</span>36/36 张内置图例与 Python 原版逐像素一致<a href="#trends">查看验证</a></p>
+      </div>
+      <ul class="head-facts">
+        <li><strong>0.55</strong><span>相对亮度阈值</span></li>
+        <li><strong>36</strong><span>内置图例</span></li>
+        <li><strong>100%</strong><span>本地计算</span></li>
+      </ul>
+    </div>
+
+    <div class="workbench">
+      <div class="card stage-card">
+        <div class="card-head">
+          <div class="source-row">
+            <button class="btn" id="openFile">打开自己的照片</button>
+            <span class="or">或</span>
+            <label class="sr-only" for="sampleSelect">内置图例</label>
+            <select id="sampleSelect" class="select"></select>
+            <button class="btn" id="loadSample">载入图例</button>
+          </div>
+          <div class="image-meta" id="imageMeta">—</div>
+        </div>
+
+        <div class="stage" id="stageWrap">
+          <canvas id="stageCanvas" aria-label="虾头照片与选区画布"></canvas>
+          <div class="stage-hint" id="modeHint">点按 “圈选头甲壳” 开始</div>
+          <div class="stage-empty" id="stageEmpty" hidden>
+            <p>正在读取图像…</p>
+          </div>
+          <div class="stage-tag" id="stageTag">Control_D6_2</div>
+          <div class="view-toggle floating" id="viewToggle" hidden>
+            <button type="button" data-view="overlay" class="active" aria-pressed="true">叠加图</button>
+            <button type="button" data-view="original" aria-pressed="false">原图</button>
+          </div>
+        </div>
+
+        <div class="toolbar">
+          <div class="segmented" role="group" aria-label="选区模式">
+            <button type="button" data-mode="head" id="modeHead"><span>1</span>圈选头甲壳</button>
+            <button type="button" data-mode="ref" id="modeRef"><span>2</span>框选参照区</button>
+          </div>
+          <button class="btn" id="undoBtn" title="退格键">撤销</button>
+          <button class="btn" id="clearBtn">清空</button>
+          <button class="btn" id="importRoi" title="载入 Python 版导出的 roi.json">导入选区</button>
+          <button class="btn primary" id="calcBtn">计算暗区占比</button>
+        </div>
+
+        <div class="legend">
+          <span><i class="sw teal"></i>头甲壳测区</span>
+          <span><i class="sw magenta"></i>阈值下的暗像素</span>
+          <span><i class="sw brown"></i>浅色参照矩形</span>
+          <span class="legend-note">可拖动已放置的顶点微调；Enter 计算，Backspace 撤销。</span>
+        </div>
+
+        <div class="quick-row">
+          <span class="quick-label">快速示例</span>
+          <div class="quick-list" id="quickList"></div>
+        </div>
+      </div>
+
+      <aside class="card result-card" aria-live="polite">
+        <div class="result-top">
+          <span class="eyebrow">测量结果</span>
+          <span class="quality" id="qualityTag">等待测量</span>
+        </div>
+        <div class="metric-row">
+          <span class="metric" id="metricValue">—</span>
+          <span class="metric-unit">%</span>
+        </div>
+        <p class="metric-label">头甲壳暗区占比</p>
+        <div class="stage-pill" id="stagePill" data-stage="idle">等待测量</div>
+
+        <div class="position">
+          <div class="position-track" id="positionTrack">
+            <div class="position-band" title="s 0.35–0.65 需复核"></div>
+            <div class="position-fill" id="positionFill"></div>
+            <div class="position-marker" id="positionMarker" hidden></div>
+          </div>
+          <div class="position-scale">
+            <span>初期 ~12.3%</span>
+            <span>后期 ~98.7%</span>
+          </div>
+          <p class="position-note" id="positionNote">相对位置 s 用于把暗区占比映射到两端参照之间。</p>
+        </div>
+
+        <dl class="stats">
+          <div><dt>测区像素</dt><dd id="statRoi">—</dd></div>
+          <div><dt>暗像素</dt><dd id="statDark">—</dd></div>
+          <div><dt>参照亮度 B</dt><dd id="statRef">—</dd></div>
+          <div><dt>相对亮度中位数</dt><dd id="statRel">—</dd></div>
+          <div><dt>阈值 0.50</dt><dd id="statT50">—</dd></div>
+          <div><dt>阈值 0.60</dt><dd id="statT60">—</dd></div>
+        </dl>
+
+        <div class="region-summary" id="regionSummary" hidden>
+          <div><span>头甲壳顶点</span><b id="sumPoints">—</b></div>
+          <div><span>参照框</span><b id="sumRef">—</b></div>
+          <div><span>主阈值</span><b>0.55</b></div>
+        </div>
+
+        <p class="verdict" id="verdictText">载入示例或照片后，这里会给出端点外观解读。</p>
+
+        <div class="export-row">
+          <button class="btn small" id="saveOverlay" disabled>叠加图 PNG</button>
+          <button class="btn small" id="saveJson" disabled>结果 JSON</button>
+          <button class="btn small" id="saveRoi" disabled>选区 JSON</button>
+          <button class="btn small" id="copyResult" disabled>复制摘要</button>
+        </div>
+        <button class="btn small report" id="saveReport" disabled>导出测量报告（可打印为 PDF）</button>
+        <div class="history" id="historyBox" hidden>
+          <div class="history-head"><span>本次会话</span><button type="button" id="clearHistory">清空</button></div>
+          <div id="historyList"></div>
+        </div>
+        <p class="shoot-tip"><b>拍摄提示</b>固定距离与光照 · 浅色无纹衬底 · 避免反光与投影</p>
+        <p class="status" id="statusText">载入一张示例，或打开自己的照片。</p>
+      </aside>
+    </div>
+
+    <div class="guide-grid">
+      <article class="card guide">
+        <span class="step-no">01</span>
+        <h2>圈头甲壳</h2>
+        <p>沿头甲壳轮廓依次点选，至少三个点。避开复眼、虾须、腹部和明显反光。顶点可拖动微调。</p>
+      </article>
+      <article class="card guide">
+        <span class="step-no">02</span>
+        <h2>框浅色参照</h2>
+        <p>在同一张图、同一光照下，点选浅色无纹衬底矩形的两个对角。参照会决定“多暗才算暗”。</p>
+      </article>
+      <article class="card guide">
+        <span class="step-no">03</span>
+        <h2>读端点提示</h2>
+        <p>暗区占比落在两端参照之间的什么位置。<strong>s 是线性位置，不是概率</strong>，也不是可食用结论。</p>
+      </article>
+    </div>
+
+    <div class="callout">
+      <strong>拍摄建议</strong>
+      <p>一图一尾，固定距离、光照与白平衡，使用浅色无纹衬底。强反光、过曝或找不到合适参照时请重拍——页面会把这些情况标为“需复核”。</p>
+    </div>
+  </section>
+
+  <!-- ============ 图库 ============ -->
+  <section id="gallery" class="page" data-page hidden>
+    <div class="page-head compact">
+      <div>
+        <p class="eyebrow">REFERENCE GALLERY</p>
+        <h2>36 张内置图例</h2>
+        <p class="lede">取自论文图 2 的四组实物裁图，附带研究用选区。点卡片可在工作台打开并复算，数值与归档结果一致。</p>
+      </div>
+      <div class="head-actions">
+        <button class="btn" id="downloadCsv">下载 measurements CSV</button>
+      </div>
+    </div>
+
+    <div class="filters">
+      <div class="filter-group" data-filter="group" role="group" aria-label="按处理组筛选">
+        <button class="chip active" data-value="all">全部处理组</button>
+        <button class="chip" data-value="Control">Control</button>
+        <button class="chip" data-value="LJT">LJT</button>
+        <button class="chip" data-value="4HR">4HR</button>
+      </div>
+      <div class="filter-group" data-filter="day" role="group" aria-label="按储藏天数筛选">
+        <button class="chip active" data-value="all">全部天数</button>
+        <button class="chip" data-value="0">D0</button>
+        <button class="chip" data-value="3">D3</button>
+        <button class="chip" data-value="6">D6</button>
+        <button class="chip" data-value="9">D9</button>
+      </div>
+      <span class="filter-count" id="galleryCount"></span>
+    </div>
+
+    <div class="gallery-grid" id="galleryGrid"></div>
+    <p class="footnote" id="galleryNote"></p>
+  </section>
+
+  <!-- ============ 趋势与验证 ============ -->
+  <section id="trends" class="page" data-page hidden>
+    <div class="page-head compact">
+      <div>
+        <p class="eyebrow">TRENDS &amp; VALIDATION</p>
+        <h2>三组样品的外观轨迹与留组检验</h2>
+        <p class="lede">每个点是同一处理组三张裁图的中位数。D3、D6 只用于观察轨迹，没有强行贴上鲜度标签；端点检验每次留出一个完整处理组。</p>
+      </div>
+    </div>
+
+    <div class="chart-grid">
+      <div class="card chart-card">
+        <div class="card-head">
+          <div>
+            <h3>暗区占比中位数随冷藏天数</h3>
+            <p class="sub">阴影为 s 0.35–0.65 的复核过渡带</p>
+          </div>
+          <div class="legend-inline" id="trendLegend">
+            <button class="legend-btn" data-series="Control"><i style="--c:#b8543c"></i>Control</button>
+            <button class="legend-btn" data-series="LJT"><i style="--c:#0f6b6e"></i>LJT</button>
+            <button class="legend-btn" data-series="4HR"><i style="--c:#3d6fa3"></i>4HR</button>
+          </div>
+        </div>
+        <div id="trendChart" class="chart"></div>
+      </div>
+
+      <div class="card chart-card">
+        <div class="card-head">
+          <div>
+            <h3>阈值敏感性</h3>
+            <p class="sub">0.50 / 0.55 / 0.60 三种相对亮度阈值</p>
+          </div>
+        </div>
+        <div id="sensitivityChart" class="chart small-multiples"></div>
+        <div class="legend-inline center">
+          <span class="legend-static"><i style="--c:#9fb8a8"></i>0.50</span>
+          <span class="legend-static"><i style="--c:#0f5f63"></i>0.55 主阈值</span>
+          <span class="legend-static"><i style="--c:#c9a06a"></i>0.60</span>
+        </div>
+        <p class="chart-note">三条曲线越靠拢，说明该组结果对阈值越不敏感。两端（D0 与 D9）差距最大，中间天数的读数更容易受阈值与拍摄条件影响。</p>
+      </div>
+    </div>
+
+    <div class="stat-strip">
+      <div class="stat-card"><strong>18</strong><span>留组端点照片</span><small>9 张 D0 + 9 张 D9</small></div>
+      <div class="stat-card good"><strong>15</strong><span>与储藏端点一致</span><small>3 折合计 83.3%</small></div>
+      <div class="stat-card warn"><strong>3</strong><span>转为需复核</span><small>全部落在过渡带</small></div>
+      <div class="stat-card"><strong>0</strong><span>判定相反</span><small>没有早期被判为后期</small></div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3>留一处理组端点检验</h3>
+          <p class="sub">用另外两组的端点估计参照，再看留出组 D0 / D9 照片落在哪一端</p>
+        </div>
+        <span class="tag">results/heldout_endpoints.csv</span>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table held-table">
+          <thead>
+            <tr>
+              <th>样品</th><th>留出组</th><th>真实端点</th><th>参照区间</th><th class="num">暗区占比</th><th class="num">s</th><th>判定</th><th>结果</th>
+            </tr>
+          </thead>
+          <tbody id="heldBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3>分组中位数</h3>
+          <p class="sub">每个处理组、每天 3 张裁图的中位数</p>
+        </div>
+        <button class="btn small" id="downloadByGroup">下载 CSV</button>
+      </div>
+      <div class="table-wrap">
+        <table class="data-table">
+          <thead>
+            <tr><th>处理组</th><th class="num">天数</th><th class="num">样品数</th><th class="num">暗区占比 %</th><th class="num">阈值 0.50 %</th><th class="num">阈值 0.60 %</th></tr>
+          </thead>
+          <tbody id="byGroupBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <p class="footnote">数据取自 results/by_group_day.csv、heldout_endpoints.csv 与 evaluation.json。照片来自同一幅已发表图版，缺少独立批次和逐虾理化真值，因此这些数字不能当作鲜度诊断准确率。</p>
+  </section>
+
+  <!-- ============ 方法说明 ============ -->
+  <section id="method" class="page" data-page hidden>
+    <div class="page-head compact">
+      <div>
+        <p class="eyebrow">METHOD &amp; NOTES</p>
+        <h2>方法、质控与边界</h2>
+        <p class="lede">这是一件“外观辅助”作品：它量化头甲壳上的深色面积，并与两端储藏照片比较，而不是直接测挥发性盐基氮或菌落总数。</p>
+      </div>
+    </div>
+
+    <div class="method-grid">
+      <article class="card">
+        <span class="step-no">A</span>
+        <h3>像素与亮度</h3>
+        <p>把图像解码为 RGB，按编码后三通道加权得到亮度 Y。权重与 Python 原版一致：</p>
+        <pre class="formula">Y = (2126R + 7152G + 722B) / 10000</pre>
+        <p>测区内像素以像素中心做偶奇填充计数，避免不同绘图库在边界上的差异。</p>
+      </article>
+      <article class="card">
+        <span class="step-no">B</span>
+        <h3>同图参照</h3>
+        <p>取参照矩形内亮度中位数 B，用它抵消曝光和光照差异。若 Y / B &lt; 0.55，记该像素为暗像素。</p>
+        <p>参照太暗（B &lt; 45）、明暗不均（P90−P10 &gt; 25）或可能过曝（B &gt; 249）时，结果自动转为“需复核”。</p>
+      </article>
+      <article class="card">
+        <span class="step-no">C</span>
+        <h3>端点位置</h3>
+        <p>只用 D0 与 D9 合格样品的中位数学习两端：初期 12.2552%，后期 98.7078%。</p>
+        <pre class="formula">s = (dark_pct − 12.2552) / (98.7078 − 12.2552)</pre>
+        <p>s &lt; 0.35 提示接近初期外观；s &gt; 0.65 提示接近后期外观；两者之间含边界提示需复核。</p>
+      </article>
+      <article class="card">
+        <span class="step-no">D</span>
+        <h3>输出与复核</h3>
+        <p>每次测量同时给出 0.50 与 0.60 阈值下的占比，便于观察结果对阈值是否敏感。叠加图把暗像素染成玫红，青线是测区，棕框是参照。</p>
+        <p>导出包含 result.json、roi.json 与 overlay.png，可回溯到具体选区。</p>
+      </article>
+    </div>
+
+    <div class="two-col">
+      <div class="card">
+        <h3>质量门槛</h3>
+        <ul class="checklist">
+          <li>头甲壳至少 3 个顶点，测区 ≥ 40 像素</li>
+          <li>参照矩形面积 ≥ 25 像素，且不与测区重叠</li>
+          <li>参照亮度中位数 &lt; 45 直接拒绝，要求重选</li>
+          <li>参照 P90−P10 &gt; 25 或 B &gt; 249 标记“需复核”</li>
+          <li>所有坐标必须落在归一化的 0–1 范围内</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h3>边界与免责声明</h3>
+        <ul class="checklist warn-list">
+          <li>s 是线性位置，不是概率，也不是鲜度分数</li>
+          <li>照片来自同一幅已发表图版，缺少独立批次与逐虾理化真值</li>
+          <li>不能据此判断可食用性，也不构成食品安全结论</li>
+          <li>光照、白平衡、反光和参照选择会显著影响占比</li>
+          <li>应与储藏记录、感官评价和理化检测一起使用</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head">
+        <div>
+          <h3>复现与文件</h3>
+          <p class="sub">网页端是 shrimp_lab.py 的移植；原始 Python 程序与归档结果一并保留在 python-reference/。</p>
+        </div>
+      </div>
+      <div class="two-col inner">
+        <div>
+          <h4>网页端核对</h4>
+          <pre class="code">node tools/build-data.mjs
+node tools/verify-measure.mjs</pre>
+          <p class="muted">逐张解码 36 张裁图，与 measurements.csv 对像素计数、参照亮度、0.50/0.60 占比和留组判定；当前全部一致。</p>
+        </div>
+        <div>
+          <h4>Python 原版</h4>
+          <pre class="code">py -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe shrimp_lab.py gui
+.\.venv\Scripts\python.exe verify.py</pre>
+          <p class="muted">桌面版支持同样的圈选、撤销与导出流程；verify.py 校验原图裁切与全部归档表格。</p>
+        </div>
+      </div>
+      <div class="file-tree">
+        <span>index.html</span><span>assets/js/measure.js</span><span>data/photos/</span><span>python-reference/</span><span>tools/verify-measure.mjs</span>
+      </div>
+    </div>
+
+    <div class="card attribution">
+      <h3>图像来源与许可</h3>
+      <p id="citation"></p>
+      <p class="muted">论文 <a id="doiLink" href="#" target="_blank" rel="noopener">doi</a> · 出版商图件 <a id="figureLink" href="#" target="_blank" rel="noopener">Figure 2</a> · 许可 <a id="licenseLink" href="#" target="_blank" rel="noopener">CC BY 4.0</a></p>
+      <figure class="figure-source">
+        <a href="data/figure2.png" target="_blank" rel="noopener"><img src="data/figure2_preview.jpg" width="1400" height="661" alt="论文 Figure 2 原始图版：三组处理在不同冷藏天数的虾头照片" loading="lazy"></a>
+        <figcaption>出版商 Figure 2 原图。36 张裁图按 crops.csv 的记录坐标取自该图版，右、下边界不包含在裁图内。</figcaption>
+      </figure>
+      <p>36 张实物裁图由出版商原图按坐标裁切、RGB 解码导出；未给照片添加仿造黑斑。测区、参照框、暗区百分比与端点判断为本作品新增。再发布时请保留署名、许可与改动说明。</p>
+      <p class="muted">代码与网页：本作品。若需开源，请自行补充代码许可证；照片仍遵循 CC BY 4.0。</p>
+    </div>
+  </section>
+</main>
+
+<footer class="footer">
+  <span>虾头黑化与鲜度辅助识别 · 网页版</span>
+  <span class="sep">/</span>
+  <span>纯前端 · 无后端 · 照片不离开浏览器</span>
+  <span class="sep">/</span>
+  <a href="#method">方法与许可</a>
+</footer>
+
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<input type="file" id="fileInput" accept="image/*" hidden>
+<input type="file" id="roiInput" accept=".json,application/json" hidden>
+
+<script src="assets/js/measure.js"></script>
+<script src="assets/js/data.js"></script>
+<script src="assets/js/charts.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
