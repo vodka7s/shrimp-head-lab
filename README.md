@@ -4,6 +4,8 @@
 
 这是原 Python 桌面作品 `shrimp-head-lab` 的网页移植：算法逐像素一致，36 张内置图例的数值与归档结果完全相同。
 
+**在线预览**：<https://vodka7s.github.io/shrimp-head-lab/>
+
 ![工作台](docs/preview.png)
 
 ## 功能
